@@ -28,6 +28,7 @@ main{max-width:1180px;margin:auto;padding:16px 16px 96px}
 .seg{display:flex;gap:4px;padding:4px;background:var(--sunk);border-radius:8px}
 .seg button{flex:1;min-height:44px;border:0;border-radius:6px;background:none;color:var(--muted);font-weight:600;padding:6px}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.s3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .panel{background:var(--card);border-radius:8px;padding:16px;box-shadow:0 1px 2px #0001}
 .cols{display:grid;gap:16px}
 @media(min-width:900px){.cols{grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}main{padding-bottom:32px}#bar{display:none!important}}
@@ -70,7 +71,7 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
 <main>
 <div class="cols" id="calc">
 <form class="panel form" autocomplete="off">
- <div class="w"><span class="lb" id="lsis">Sistema</span><div class="seg" role="group" aria-labelledby="lsis"><button type="button" data-sis="tri">Trifásico</button><button type="button" data-sis="mono">Monofásico / CC</button></div></div>
+ <div class="w"><span class="lb" id="lsis">Sistema</span><div class="seg s3" id="sis" role="group" aria-labelledby="lsis"></div></div>
  <div><label for="U">Tensão (V)</label><input id="U" inputmode="decimal"></div>
  <div><label for="L">Distância (m)</label><input id="L" inputmode="decimal"></div>
  <div class="w"><div class="nw"><label for="cabo">Tipo de cabo</label><button type="button" data-tab="cabos">Ver tabela</button></div><select id="cabo"></select></div>
@@ -82,7 +83,7 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
  <details class="w" id="mais"><summary>Mais opções<span id="mo"></span></summary><div class="form">
  <div class="w"><span class="lb" id="ln">Condutores por fase</span><div class="seg" id="ns" role="group" aria-labelledby="ln"></div><small>Contam para o agrupamento, que reduz o Iz.</small></div>
  <div class="w"><label for="k2">Tipo de proteção</label><select id="k2"><option value="d">Disjuntor</option><option value="f">Fusível gG</option></select></div>
- <div class="w"><label for="qm">Queda já gasta a montante (%)</label><input id="qm" inputmode="decimal"><small>O limite conta desde a origem da instalação até à carga.</small></div>
+ <div class="w"><label for="qm">Queda já gasta a montante (%)</label><input id="qm" inputmode="decimal"><small>O limite conta desde a origem da instalação até à carga. Em 12 e 24 V, desde a fonte ou transformador.</small></div>
  <div class="w"><label for="oc">Outros circuitos juntos</label><select id="oc"></select><small>Cabos encostados ou no mesmo tubo ou calha, sem contar com este.</small></div>
  <div class="w" id="solo"><label for="rs">Terreno</label><select id="rs"><option value="0.7">Húmido (0,7 K·m/W)</option><option value="1">Normal (1 K·m/W)</option><option value="1.5">Seco (1,5 K·m/W)</option><option value="2">Muito seco (2 K·m/W)</option><option value="2.5">Muito seco, areia ou brita (2,5 K·m/W)</option></select></div>
  <div class="w"><label for="tp">Temperatura</label><select id="tp"></select></div>
@@ -97,8 +98,8 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
 <div id="cabos" hidden><section class="panel" style="max-width:640px">
  <label for="ecabo">Cabo</label><select id="ecabo"></select>
  <div class="warn" id="enota" style="margin-top:14px"></div>
- <table id="ed" style="margin:14px 0"><thead><tr><th>mm²</th><th>Queda (V/A·km)</th><th>Iz (A)</th></tr></thead><tbody></tbody></table>
- <small>O Iz desta tabela só conta com o modo de instalação «Iz da tabela do cabo».</small>
+ <table id="ed" style="margin:14px 0"><thead><tr><th>mm²</th><th>Queda CA<br>(V/A·km)</th><th>Queda CC<br>(V/A·km)</th><th>Iz (A)</th></tr></thead><tbody></tbody></table>
+ <small>O Iz desta tabela só conta com o modo de instalação «Iz da tabela do cabo». A queda em CC é a de ida e volta, com a resistência da IEC 60228 e o condutor à temperatura máxima.</small>
 </section></div>
 </main>
 <button id="bar" type="button" aria-label="Ver resultado"></button><div id="toast" role="status"></div>
@@ -107,16 +108,20 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const SEC=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300],N0=null;
 const IF=[17,25,34,44,61,82,110,135,165,210,260,300,350,400,475,545],IR=[20,26,36,46,65,87,110,137,167,214,271,314,363,415,490,563],IS=[20,28,38,49,68,91,115,143,174,223,271,314,359,409,489,563];
-const cabo=(nome,z,iz,x)=>({id:nome,nome,z,iz,base:'tri',tipo:'cuX',...x});
-/* queda dos fios a 70 °C e cos φ 0,8, que a folha não traz: resistência da classe 5 a 20 °C (Ω/km) e reatância de 0,08 Ω/km */
-const ZF=[13.3,7.98,4.95,3.3,1.91,1.21,.78,.554,.386,.272,.206,.161,.129,.106,.0801,.0641].map(R=>+(Math.sqrt(3)*(R*1.1965*.8+.08*.6)).toFixed(3));
+/* resistência a 20 °C (Ω/km, IEC 60228) do cobre flexível, cobre rígido e alumínio; KT passa-a para a temperatura máxima do condutor (90 °C, fios 70 °C) */
+const RF=[13.3,7.98,4.95,3.3,1.91,1.21,.78,.554,.386,.272,.206,.161,.129,.106,.0801,.0641],RR=[12.1,7.41,4.61,3.08,1.83,1.15,.727,.524,.387,.268,.193,.153,.124,.0991,.0754,.0601],RA=[N0,N0,N0,N0,N0,1.91,1.2,.868,.641,.443,.32,.253,.206,.164,.125,.1];
+const KT={cuX:1.2751,cuP:1.1965,alX:1.2821};
+/* zc: queda em corrente contínua, ida e volta (V/A·km), nas secções em que o cabo existe */
+const cabo=(nome,z,iz,{r=RF,tipo='cuX',...x}={})=>({id:nome,nome,z,iz,base:'tri',tipo,zc:z.map((v,i)=>v&&+(2*r[i]*KT[tipo]).toFixed(3)),...x});
+/* queda dos fios a cos φ 0,8, que a folha não traz: reatância de 0,08 Ω/km */
+const ZF=RF.map(R=>+(Math.sqrt(3)*(R*KT.cuP*.8+.08*.6)).toFixed(3));
 /* Valores da folha de cálculo. z em V/A·km (a cos φ 0,8, exceto o XTCuZ1-K, que na folha parece estar a 1), iz em A, por ordem de SEC. q: secções com valor a confirmar. */
 const FOLHA=[
-cabo('XV',[24.8,15.2,9.51,6.38,3.83,2.44,1.57,1.15,.87,.623,.469,.387,.329,.227,.228,.189],[24,32,42,53,73,96,130,160,195,247,305,355,407,469,551,902],{base:'mono',q:{185:['z','a queda (0,227) é menor do que a do 240 mm²'],300:['iz','Iz (902 A) dá um salto grande face aos 551 A do 240 mm²']}}),
+cabo('XV',[24.8,15.2,9.51,6.38,3.83,2.44,1.57,1.15,.87,.623,.469,.387,.329,.227,.228,.189],[24,32,42,53,73,96,130,160,195,247,305,355,407,469,551,902],{r:RR,base:'mono',q:{185:['z','a queda (0,227) é menor do que a do 240 mm²'],300:['iz','Iz (902 A) dá um salto grande face aos 551 A do 240 mm²']}}),
 cabo('FXG/RZ1-K',[23.6,14.199,8.87,5.95,3.48,2.24,1.48,1.07,.773,.568,.449,.368,.311,.27,.223,.193],IF),
 cabo('RC4Z1-K',[23.61,14.2,8.839,5.919,3.458,2.218,1.458,1.057,.788,.581,.46,.378,.321,.279,.23,.199],IR),
 cabo('SZ1-K (AS+)',[23.65,14.24,8.879,5.955,3.489,2.244,1.478,1.074,.773,.569,.45,.368,.312,.27,.223,.194],IS),
-cabo('LXV / RV AL',[N0,N0,N0,N0,N0,3.498,2.234,1.639,1.233,.876,.654,.534,.449,.373,.303,.257],[N0,N0,N0,N0,N0,N0,103,129,159,206,253,296,343,395,471,547],{tipo:'alX'}),
+cabo('LXV / RV AL',[N0,N0,N0,N0,N0,3.498,2.234,1.639,1.233,.876,.654,.534,.449,.373,.303,.257],[N0,N0,N0,N0,N0,N0,103,129,159,206,253,296,343,395,471,547],{r:RA,tipo:'alX'}),
 cabo('FXV / RV-K',[23.65,14.197,8.838,5.95,3.484,2.24,1.476,1.073,.773,.568,.449,.368,.311,.27,.223,.193],[20,28,38,48,64,86,120,145,185,230,285,335,385,450,535,615]),
 cabo('XTCuZ1-K',[N0,17.7,11,7.32,4.23,2.68,1.73,1.23,.86,.603,.457,.357,.286,.235,.178,.142],[N0,25,35,46,64,88,117,147,180,233,285,333,386,444,528,612]),
 cabo('Fio 07Z1-K',ZF.map((z,i)=>i<11?z:N0),[15,21,27,36,50,66,84,104,125,160,194,N0,N0,N0,N0,N0],{tipo:'cuP'}),
@@ -147,6 +152,9 @@ const AG=[[1,.8,.7,.65,.6,.57,.54,.52,.5,.45,.45,.45],[1,.85,.79,.75,.73,.72,.72
 const RS={.7:1.13,1:1,1.5:.86,2:.76,2.5:.7};
 const TC=[20,25,30,35,40,45,50,55,60],TF={cuX:[1.07,1.04,1,.96,.91,.87,.82,.76,.71],cuP:[1.12,1.06,1,.94,.87,.79,.71,.61,.5],solo:[1,.96,.93,.89,.85,.8,.76,.71,.65]};TF.alX=TF.cuX;
 const CAL=[6,10,16,20,25,32,40,50,63,80,100,125,160,200,250,315,350,400,450,500,630,800,1000,1250,1600];
+/* botões do sistema: sis é o tipo de corrente, U a tensão que o botão põe; 12 e 24 V têm botão próprio */
+const SIS=[['Trifásico','tri',400],['Monofásico','mono',230],['CC','cc',48],['24 V CA','mono',24],['24 V CC','cc',24],['12 V CC','cc',12]],NS={tri:'Trifásico',mono:'Monofásico',cc:'Corrente contínua'};
+const sisDe=()=>{const i=SIS.findIndex((x,i)=>i>2&&x[1]===S.sis&&x[2]===num(S.U));return i<0?SIS.findIndex(x=>x[1]===S.sis):i};
 const INI={tab:'calc',sis:'tri',U:'400',L:'40',cabo:'SZ1-K (AS+)',In:32,Ib:'32',dU:'5',qm:'0',n:1,k2:'d',modo:'B',oc:0,tp:'',rs:1,sec:null};
 let S={...INI};const KEY='calculo-cabos';
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
@@ -173,15 +181,15 @@ function fatores(p,c){
  return{m:m.m||1,g:a[Math.min(p.n+S.oc,a.length)-1],s:solo?RS[S.rs]:1,t:S.tp?TF[solo?'solo':c.tipo][TC.indexOf(+S.tp)]:1};
 }
 function linhas(p,c){
- const F=fatores(p,c),ft=F.m*F.g*F.s*F.t,tab=p.modo==='cat'?c.iz:IZ[c.tipo][MODOS[p.modo].t][p.sis==='mono'?0:1];
+ const F=fatores(p,c),ft=F.m*F.g*F.s*F.t,tab=p.modo==='cat'?c.iz:IZ[c.tipo][MODOS[p.modo].t][p.sis==='tri'?1:0];
  /* quedas da folha são trifásicas (inclui √3); em monofásico conta-se ida e volta (2), logo × 2/√3 */
- const k=p.sis==='mono'&&c.base==='tri'?2/Math.sqrt(3):1,pot=(p.sis==='tri'?Math.sqrt(3):1)*p.U/1000;
+ const zs=p.sis==='cc'?c.zc:c.z,k=p.sis==='mono'&&c.base==='tri'?2/Math.sqrt(3):1,pot=(p.sis==='tri'?Math.sqrt(3):1)*p.U/1000;
  return SEC.map((s,i)=>{
   if(!tab[i]||!(c.iz[i]||c.z[i]))return null;
-  const iz=tab[i]*ft*p.n,z=c.z[i]?c.z[i]*k/p.n:null,dv=p.U*(p.dU-p.qm)/100;
+  const iz=tab[i]*ft*p.n,z=zs[i]?zs[i]*k/p.n:null,dv=p.U*(p.dU-p.qm)/100;
   const queda=z&&z*p.Ib*p.L/1000,pc=z&&queda/p.U*100,iq=z&&dv/(z*p.L/1000),imax=z?Math.min(iz,iq):iz;
   const okI=iz+EPS>=p.In,ok2=p.k2*p.In<=1.45*iz+EPS,okQ=z?pc+p.qm<=p.dU+EPS:null;
-  return{s,iz,iz0:tab[i],F,okP:p.n===1||s>(c.tipo==='alX'?70:50),queda,pc,okI,ok2,okQ,lmax:z&&iz+EPS>=p.Ib?dv/(z*p.Ib)*1000:null,imax,kva:imax*pot,ok:okI&&ok2&&okQ!==false}
+  return{s,iz,iz0:tab[i],F,okP:p.n===1||s>(c.tipo==='alX'?70:50),queda,pc,okI,ok2,okQ,lmax:z&&iz+EPS>=p.Ib?dv/(z*p.Ib)*1000:null,imax,pot:imax*pot,ok:okI&&ok2&&okQ!==false}
  }).filter(Boolean);
 }
 function ler(){
@@ -199,47 +207,51 @@ function ler(){
 const IC={ok:'<path d="M4 12.5l5 5L20 6.5"/>',no:'<path d="M5 5l14 14M19 5L5 19"/>',wa:'<path d="M12 5v9M12 18.5v.5"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'};
 const ico=(n,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const ck=(st,t,d,v)=>`<div class="ck ${st}">${ico(st,3)}<div>${t}<small>${d}</small></div><b>${v}</b></div>`;
+/* potência em kVA, ou kW em corrente contínua; abaixo de 1, em VA ou W */
+const fpot=(v,cc)=>v<1?f(v*1000,0)+(cc?' W':' VA'):f(v)+(cc?' kW':' kVA');
 let copia='',todas=false;
 function calc(){
- const p=ler(),c=acha(S.cabo),R=$('#res'),tb=$('#cmp tbody');
+ const p=ler(),c=acha(S.cabo),R=$('#res'),tb=$('#cmp tbody'),cc=p?.sis==='cc',tr=p?.U<=50,vc=r=>f(p.U-r.queda,tr?2:1)+' V na carga';
  if(!p){R.innerHTML='<h2>Corrige os campos a vermelho</h2><p class="lead">Os valores têm de ser maiores do que zero e a proteção não pode ficar abaixo da corrente. A queda a montante tem de ficar abaixo do limite.</p>';tb.innerHTML='';$('#bar').innerHTML=`<b>${ler.t}</b>`;copia='';return}
  const l=linhas(p,c),auto=l.find(r=>r.ok&&r.okP),man=l.find(r=>r.s===S.sec),r=man||auto;
  const m=Math.max(0,Math.min(l.length-4,r?l.indexOf(r)-1:l.length)),vis=todas?l:l.slice(m,m+4);
- tb.innerHTML=vis.map(x=>`<tr data-s="${x.s}" class="${x===r?'on':''} ${x.ok?'':'no'}"><th scope="row"><button type="button" aria-pressed="${x===r}">${f(x.s)}</button></th><td class="${x.okI&&x.ok2?'':'bad'}">${f(x.iz)} A</td><td class="${x.okQ===false?'bad':''}">${x.pc==null?'—':fx(x.pc)+' %'}</td><td>${x.lmax==null?'—':f(x.lmax,x.lmax<10?1:0)+' m'}</td><td>${f(x.imax)} A<small>${f(x.kva,p.U<50?2:1)} kVA</small></td></tr>`).join('');
+ tb.innerHTML=vis.map(x=>`<tr data-s="${x.s}" class="${x===r?'on':''} ${x.ok?'':'no'}"><th scope="row"><button type="button" aria-pressed="${x===r}">${f(x.s)}</button></th><td class="${x.okI&&x.ok2?'':'bad'}">${f(x.iz)} A</td><td class="${x.okQ===false?'bad':''}">${x.pc==null?'—':fx(x.pc)+' %'}</td><td>${x.lmax==null?'—':f(x.lmax,x.lmax<10?1:0)+' m'}</td><td>${f(x.imax)} A<small>${fpot(x.pot,cc)}</small></td></tr>`).join('');
  if(!r){
   const dica=p.n<4?'Aumenta os condutores por fase, encurta a distância ou escolhe outro cabo.':'Encurta a distância, reduz a carga ou escolhe outro cabo.';
   R.innerHTML=`<div class="top"><div class="big" style="font-size:36px">Nenhuma secção serve</div></div><p class="lead">${dica} Toca numa secção da tabela para ver o que falha.</p>`;$('#bar').innerHTML='<b>Nenhuma serve</b>';copia='';return}
  const parc=r.ok&&(r.okQ===null||!r.okP),cl=!r.ok?'no':parc?'wa':'',est=!r.ok?'Não cumpre':r.ok&&!r.okP?'Só em feixe':parc?'Queda por verificar':'Cumpre',nm=(p.n>1?p.n+' × ':'')+f(r.s)+' mm²';
  const av=[];
- if(c.q?.[r.s]&&(c.q[r.s][0]==='z'||p.modo==='cat'))av.push(`Confirma no catálogo o valor de ${f(r.s)} mm² deste cabo: ${c.q[r.s][1]}.`);
+ if(c.q?.[r.s]&&(c.q[r.s][0]==='z'?!cc:p.modo==='cat'))av.push(`Confirma no catálogo o valor de ${f(r.s)} mm² deste cabo: ${c.q[r.s][1]}.`);
  if(c.id==='XV'&&p.sis==='tri')av.push('As quedas do XV na folha parecem ser monofásicas. Em trifásico, o resultado fica cerca de 15 % acima do real, do lado da segurança.');
+ if(tr)av.push('A queda conta desde a fonte ou transformador. Confirma se o equipamento aceita a tensão que chega à carga.');
+ if(cc)av.push('A proteção tem de ser própria para corrente contínua.');
  if(p.n>1)av.push('Os condutores em paralelo têm de ter o mesmo material, secção e comprimento, sem derivações (523.6).');
  if(!r.okP)av.push(`Em paralelo, até ${c.tipo==='alX'?70:50} mm² só é permitido no mesmo cabo ou com os condutores agrupados em feixe (523.6).`);
- if(r.s===1.5&&(p.dU===5||p.dU===8))av.push('Em habitações, os circuitos de tomadas pedem pelo menos 2,5 mm² (801.5.8).');
+ if(r.s===1.5&&!tr&&(p.dU===5||p.dU===8))av.push('Em habitações, os circuitos de tomadas pedem pelo menos 2,5 mm² (801.5.8).');
  if(MODOS[p.modo].t==='B'&&r.s>120)av.push('As RTIEBT não dão o Iz desta secção em tubo ou calha. O valor é o da norma IEC 60364-5-52.');
  if(p.dU>5&&r.pc>p.dU-3)av.push(`Se for um circuito final, a queda não deve, sempre que possível, passar de ${p.dU-3} % (525).`);
  const dIz='Iz = '+[p.n>1&&p.n,f(r.iz0)+' A',...[r.F.m,r.F.g,r.F.s,r.F.t].filter(v=>v!==1).map(v=>f(v,2))].filter(Boolean).join(' × ')+(p.modo==='cat'?', tabela do cabo':', método '+MODOS[p.modo].t+(c.tipo!=='cuP'&&'AB'.includes(MODOS[p.modo].t)?'2':''));
  R.innerHTML=`<div class="top"><div><div class="lead" style="margin:0 0 4px">${man?'Secção escolhida por ti':'Secção mínima'}, ${esc(c.nome)}</div><div class="big">${nm}</div></div><span class="tag ${cl}">${est}</span></div><div>`
  +ck(r.okI?'ok':'no','Corrente',`Ib ≤ In ≤ Iz (433.2)<br>${dIz}`,`${f(p.Ib)} ≤ ${f(p.In)} ≤ ${f(r.iz)} A`)
  +ck(r.ok2?'ok':'no','Sobrecarga','I2 ≤ 1,45 × Iz (433.2)',`${f(p.k2*p.In,2)} ≤ ${f(1.45*r.iz,2)} A`)
- +(r.okQ===null?ck('wa','Queda de tensão','A folha não tem V/A·km para este cabo','—'):ck(r.okQ?'ok':'no','Queda de tensão',`${fx(p.U-r.queda)} V na carga, a ${f(p.L)} m (525)`,`${fx(r.pc)}${p.qm?' + '+f(p.qm,2):''} ≤ ${p.dU} %`))
+ +(r.okQ===null?ck('wa','Queda de tensão','A folha não tem V/A·km para este cabo','—'):ck(r.okQ?'ok':'no','Queda de tensão',`${vc(r)}, a ${f(p.L)} m (525)`,`${fx(r.pc)}${p.qm?' + '+f(p.qm,2):''} ≤ ${p.dU} %`))
  +`</div><div class="warn">${av.map(a=>`<p>${a}</p>`).join('')}</div><div class="acts"><button class="btn primary" id="cop" type="button">Copiar resultado</button>${man?`<button class="btn" id="aut" type="button">Voltar à secção mínima${auto?` (${f(auto.s)} mm²)`:''}</button>`:''}</div><small>Números entre parênteses: secções das RTIEBT. Falta verificar à parte: curto-circuito e proteção de pessoas.</small>`;
  $('#bar').innerHTML=`<b>${nm}</b><span class="tag ${cl}">${est}</span>`;
- copia=[`Cabo ${c.nome}: ${nm} (${est.toLowerCase()})`,`${p.sis==='tri'?'Trifásico':'Monofásico / CC'}, ${f(p.U)} V, ${f(p.L)} m`,`Ib ${f(p.Ib)} A, In ${f(p.In)} A, Iz ${f(r.iz)} A`,`Modo de instalação: ${MODOS[p.modo].nome}. ${dIz}`,`I2 ${f(p.k2*p.In,2)} A, 1,45 × Iz ${f(1.45*r.iz,2)} A`,r.pc==null?'Queda de tensão: por verificar':`Queda de tensão: ${fx(r.pc)} % ${p.qm?` + ${f(p.qm,2)} % a montante`:''} (máximo ${p.dU} %), ${fx(p.U-r.queda)} V na carga`].join('\n');
+ copia=[`Cabo ${c.nome}: ${nm} (${est.toLowerCase()})`,`${NS[p.sis]}, ${f(p.U)} V, ${f(p.L)} m`,`Ib ${f(p.Ib)} A, In ${f(p.In)} A, Iz ${f(r.iz)} A`,`Modo de instalação: ${MODOS[p.modo].nome}. ${dIz}`,`I2 ${f(p.k2*p.In,2)} A, 1,45 × Iz ${f(1.45*r.iz,2)} A`,r.pc==null?'Queda de tensão: por verificar':`Queda de tensão: ${fx(r.pc)} % ${p.qm?` + ${f(p.qm,2)} % a montante`:''} (máximo ${p.dU} %), ${vc(r)}`].join('\n');
 }
 const opts=()=>FOLHA.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
 function tabela(){
  const c=acha(S.cabo);
  $('#ecabo').innerHTML=opts();$('#ecabo').value=c.id;
  $('#enota').innerHTML=c.q?Object.entries(c.q).map(([s,q])=>`<p>Confirma no catálogo ${f(+s)} mm²: ${q[1]}.</p>`).join(''):'';
- $('#ed tbody').innerHTML=SEC.map((s,i)=>`<tr><th scope="row">${f(s)}</th>`+['z','iz'].map(k=>`<td${c.q?.[s]?.[0]===k?' class="q"':''}>${c[k][i]?f(c[k][i],4):'—'}</td>`).join('')+'</tr>').join('');
+ $('#ed tbody').innerHTML=SEC.map((s,i)=>`<tr><th scope="row">${f(s)}</th>`+['z','zc','iz'].map(k=>`<td${c.q?.[s]?.[0]===k?' class="q"':''}>${c[k][i]?f(c[k][i],4):'—'}</td>`).join('')+'</tr>').join('');
 }
 function tudo(){
  save();
  $('#calc').hidden=$('#bar').hidden=S.tab!=='calc';$('#cabos').hidden=$('#voltar').hidden=S.tab!=='cabos';
  $('#mo').textContent=[S.n>1&&S.n+' por fase',S.k2==='f'&&'fusível gG',num(S.qm)!==0&&S.qm+' % a montante',S.oc&&'+'+S.oc+(S.oc>1?' circuitos':' circuito'),MODOS[modoDe(acha(S.cabo))].t==='D'&&S.rs!==1&&'terreno '+f(S.rs),S.tp&&S.tp+' °C'].filter(Boolean).join(', ');
  $('#todas').textContent=todas?'Ver menos secções':'Ver todas as secções';
- for(const[a,k]of[['sis','sis'],['n','n']])$$(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[a]===String(S[k])));
+ for(const[a,v]of[['sis',sisDe()],['n',S.n]])$$(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset[a]===v));
  if(S.tab==='calc'){$('#cabo').innerHTML=opts();$('#cabo').value=acha(S.cabo).id;{const c=acha(S.cabo);$('#modo').innerHTML=Object.entries(MODOS).filter(([k,m])=>k==='cat'||IZ[c.tipo][m.t]).map(([k,m])=>`<option value="${k}">${m.nome}</option>`).join('');$('#modo').value=modoDe(c);$('#solo').hidden=MODOS[modoDe(c)].t!=='D'}for(const i of['U','L','dU','qm','Ib','In','k2','oc','tp','rs']){const e=$('#'+i);if(e!==document.activeElement||e.tagName==='SELECT')e.value=S[i]}calc()}
  else tabela();
 }
@@ -247,6 +259,7 @@ const aviso=t=>{$('#toast').textContent=t;clearTimeout(aviso.t);aviso.t=setTimeo
 const tema=()=>{const d=document.documentElement.dataset.theme==='dark',b=$('#tema');b.innerHTML=ico(d?'sun':'moon');b.ariaLabel=b.title=d?'Mudar para claro':'Mudar para escuro';$('meta[name=theme-color]').content=d?'#2b3440':'#ffffff'};
 /* ---- arranque e eventos ---- */
 $('#In').innerHTML=CAL.map(c=>`<option>${c}</option>`).join('');
+$('#sis').innerHTML=SIS.map(([t],i)=>`<button type="button" data-sis="${i}">${t}</button>`).join('');
 $('#ns').innerHTML=[1,2,3,4].map(v=>`<button type="button" data-n="${v}">${v}</button>`).join('');
 $('form').onsubmit=e=>e.preventDefault();
 /* o Ib escolhe a proteção; a proteção escolhida à mão não mexe no Ib, só avisa se for baixa */
@@ -266,7 +279,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button'),d=b?.dataset||{},tr=e.target.closest('#cmp tbody tr');
  if(tr){const foco=e.target.closest('th button');S.sec=+tr.dataset.s;tudo();if(foco)$(`#cmp tr[data-s="${S.sec}"] button`).focus({preventScroll:true})}
  else if(d.tab){S.tab=d.tab;tudo();scrollTo(0,0)}
- else if(d.sis&&d.sis!==S.sis){const h={tri:'400',mono:'230'};if(S.U===h[S.sis])S.U=h[d.sis];S.sis=d.sis;tudo()}
+ else if(d.sis){if(+d.sis!==sisDe()){S.sis=SIS[d.sis][1];S.U=String(SIS[d.sis][2]);S.sec=null;tudo()}}
  else if(d.cal){S.In=+d.cal;S.sec=null;tudo();$('#In').focus()}
  else if(d.n){S.n=+d.n;S.sec=null;tudo()}
  else if(b?.id==='aut'){S.sec=null;tudo()}

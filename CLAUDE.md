@@ -15,4 +15,4 @@ Antes de publicar qualquer alteração (commit e push), faz sempre estes passos,
 - As tabelas de cabos são só de consulta: não se podem alterar na aplicação.
 - As regras seguem as RTIEBT; as quedas de tensão só têm os valores do quadro 52O.
 - A corrente ajusta a proteção; uma proteção escolhida abaixo da corrente dá um alerta.
-- As quedas usam cos φ 0,8, sem referência ao cos φ no nome dos cabos.
+- As quedas em corrente alternada usam cos φ 0,8 (em contínua só conta a resistência), sem referência ao cos φ no nome dos cabos.
