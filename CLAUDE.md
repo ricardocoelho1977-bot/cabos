@@ -14,5 +14,7 @@ Antes de publicar qualquer alteração (commit e push), faz sempre estes passos,
 
 - As tabelas de cabos são só de consulta: não se podem alterar na aplicação.
 - As regras seguem as RTIEBT; as quedas de tensão só têm os valores do quadro 52O.
+- Só há 400, 230, 24 e 12 V, sem campo para outra tensão.
+- As opções estão sempre visíveis; os condutores por fase escolhem-se sozinhos em «Auto».
 - A corrente ajusta a proteção; uma proteção escolhida abaixo da corrente dá um alerta.
 - As quedas em corrente alternada usam cos φ 0,8 (em contínua só conta a resistência), sem referência ao cos φ no nome dos cabos.

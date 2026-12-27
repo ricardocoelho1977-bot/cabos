@@ -28,7 +28,7 @@ main{max-width:1180px;margin:auto;padding:16px 16px 96px}
 .seg{display:flex;gap:4px;padding:4px;background:var(--sunk);border-radius:8px}
 .seg button{flex:1;min-height:44px;border:0;border-radius:6px;background:none;color:var(--muted);font-weight:600;padding:6px}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
-.s3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#sis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}#sis button{grid-column:span 2}#sis button:nth-child(-n+2){grid-column:span 3}
 .panel{background:var(--card);border-radius:8px;padding:16px;box-shadow:0 1px 2px #0001}
 .cols{display:grid;gap:16px}
 @media(min-width:900px){.cols{grid-template-columns:minmax(0,380px) minmax(0,1fr);align-items:start}main{padding-bottom:32px}#bar{display:none!important}}
@@ -69,16 +69,15 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
 <main>
 <div class="cols" id="calc">
 <form class="panel form" autocomplete="off">
- <div class="w"><span class="lb" id="lsis">Sistema</span><div class="seg s3" id="sis" role="group" aria-labelledby="lsis"></div></div>
- <div><label for="U">Tensão (V)</label><input id="U" inputmode="decimal"></div>
- <div><label for="L">Distância (m)</label><input id="L" inputmode="decimal"></div>
+ <div class="w"><span class="lb" id="lsis">Sistema</span><div class="seg" id="sis" role="group" aria-labelledby="lsis"></div></div>
+ <div class="w"><label for="L">Distância (m)</label><input id="L" inputmode="decimal"></div>
  <div class="w"><div class="nw"><label for="cabo">Tipo de cabo</label><button type="button" data-tab="cabos">Ver tabela</button></div><select id="cabo"></select></div>
  <div class="w"><label for="modo">Modo de instalação</label><select id="modo"></select></div>
  <div><label for="Ib">Corrente Ib (A)</label><input id="Ib" inputmode="decimal" aria-describedby="ibe"></div>
  <div><label for="In">Proteção In (A)</label><select id="In"></select></div>
  <div class="w erro" id="ibe" role="alert"></div>
  <div class="w"><label for="dU">Queda de tensão máxima</label><select id="dU"><option value="3">3 %: iluminação, rede pública</option><option value="5">5 %: outros usos, rede pública</option><option value="6">6 %: iluminação, PT próprio</option><option value="8">8 %: outros usos, PT próprio</option></select></div>
- <div class="w"><span class="lb" id="ln">Condutores por fase</span><div class="seg" id="ns" role="group" aria-labelledby="ln"></div><small>Contam para o agrupamento, que reduz o Iz.</small></div>
+ <div class="w"><span class="lb" id="ln">Condutores por fase</span><div class="seg" id="ns" role="group" aria-labelledby="ln"></div><small>Auto usa o menor número que cumpre. Contam para o agrupamento, que reduz o Iz.</small></div>
  <div><label for="k2">Tipo de proteção</label><select id="k2"><option value="d">Disjuntor</option><option value="f">Fusível gG</option></select></div>
  <div><label for="qm">Queda a montante</label><input id="qm" inputmode="decimal" aria-describedby="qmd"></div>
  <small class="w" id="qmd" style="margin-top:-8px">Em %. O limite conta desde a origem da instalação até à carga. Em 12 e 24 V, desde a fonte ou transformador.</small>
@@ -149,16 +148,15 @@ const AG=[[1,.8,.7,.65,.6,.57,.54,.52,.5,.45,.45,.45],[1,.85,.79,.75,.73,.72,.72
 const RS={.7:1.13,1:1,1.5:.86,2:.76,2.5:.7};
 const TC=[20,25,30,35,40,45,50,55,60],TF={cuX:[1.07,1.04,1,.96,.91,.87,.82,.76,.71],cuP:[1.12,1.06,1,.94,.87,.79,.71,.61,.5],solo:[1,.96,.93,.89,.85,.8,.76,.71,.65]};TF.alX=TF.cuX;
 const CAL=[6,10,16,20,25,32,40,50,63,80,100,125,160,200,250,315,350,400,450,500,630,800,1000,1250,1600];
-/* botões do sistema: sis é o tipo de corrente, U a tensão que o botão põe; 12 e 24 V têm botão próprio */
-const SIS=[['Trifásico','tri',400],['Monofásico','mono',230],['CC','cc',48],['24 V CA','mono',24],['24 V CC','cc',24],['12 V CC','cc',12]],NS={tri:'Trifásico',mono:'Monofásico',cc:'Corrente contínua'};
-const sisDe=()=>{const i=SIS.findIndex((x,i)=>i>2&&x[1]===S.sis&&x[2]===num(S.U));return i<0?SIS.findIndex(x=>x[1]===S.sis):i};
-const INI={tab:'calc',sis:'tri',U:'400',L:'40',cabo:'SZ1-K (AS+)',In:32,Ib:'32',dU:'5',qm:'0',n:1,k2:'d',modo:'B',oc:0,tp:'',rs:1,sec:null};
+/* botões do sistema: nome, chave, tipo de corrente e tensão */
+const SIS=[['400 V trifásico','tri','tri',400],['230 V mono','mono','mono',230],['24 V CA','ca24','mono',24],['24 V CC','cc24','cc',24],['12 V CC','cc12','cc',12]],NS={tri:'Trifásico',mono:'Monofásico',cc:'Corrente contínua'};
+const INI={tab:'calc',sis:'tri',L:'40',cabo:'SZ1-K (AS+)',In:32,Ib:'32',dU:'5',qm:'0',np:0,k2:'d',modo:'B',oc:0,tp:'',rs:1,sec:null};
 let S={...INI};const KEY='calculo-cabos';
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
 /* estado de versões anteriores: nomes com cos φ, e tabelas alteradas ou criadas, que deixaram de existir */
 S.cabo=S.cabo.replace(/ \(cos φ [\d,]+\)$/,'');
 if(S.modo==='cat'&&(Object.keys(S.ed||{}).length||S.meus?.length))S.modo=INI.modo;
-delete S.ed;delete S.meus;if(typeof S.k2==='number')S.k2=S.k2===1.6?'f':'d';
+delete S.ed;delete S.meus;delete S.n;delete S.U;if(!SIS.some(x=>x[1]===S.sis))S.sis='cc24';if(typeof S.k2==='number')S.k2=S.k2===1.6?'f':'d';
 if(!['3','5','6','8'].includes(S.dU))S.dU=INI.dU;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const num=v=>{const s=String(v).trim().replace(',','.');return /^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN};
@@ -190,8 +188,8 @@ function linhas(p,c){
  }).filter(Boolean);
 }
 function ler(){
- const p={sis:S.sis,In:S.In,n:S.n,k2:S.k2==='f'?(S.In<16?1.9:1.6):S.In<=125?1.45:1.3,dU:+S.dU,modo:modoDe(acha(S.cabo))};let ok=true;
- for(const i of['U','L','qm','Ib']){
+ const[,,sis,U]=SIS.find(x=>x[1]===S.sis),p={sis,U,In:S.In,n:S.np||1,k2:S.k2==='f'?(S.In<16?1.9:1.6):S.In<=125?1.45:1.3,dU:+S.dU,modo:modoDe(acha(S.cabo))};let ok=true;
+ for(const i of['L','qm','Ib']){
   const v=num(S[i]);
   const bom=i==='qm'?v>=0&&v<p.dU:v>0;$('#'+i).setAttribute('aria-invalid',!bom);ok&&=bom;p[i]=v}
  const passa=p.Ib>p.In+EPS,cal=calibre(),ha=passa&&cal>=p.Ib;
@@ -210,7 +208,9 @@ let copia='',todas=false;
 function calc(){
  const p=ler(),c=acha(S.cabo),R=$('#res'),tb=$('#cmp tbody'),cc=p?.sis==='cc',tr=p?.U<=50,vc=r=>f(p.U-r.queda,tr?2:1)+' V na carga';
  if(!p){R.innerHTML='<h2>Corrige os campos a vermelho</h2><p class="lead">Os valores têm de ser maiores do que zero e a proteção não pode ficar abaixo da corrente. A queda a montante tem de ficar abaixo do limite.</p>';tb.innerHTML='';$('#bar').innerHTML=`<b>${ler.t}</b>`;copia='';return}
- const l=linhas(p,c),auto=l.find(r=>r.ok&&r.okP),man=l.find(r=>r.s===S.sec),r=man||auto;
+ /* em Auto, o menor número de condutores por fase com que alguma secção cumpre */
+ const serve=r=>r.ok&&r.okP;if(!S.np)while(p.n<4&&!linhas(p,c).some(serve))p.n++;
+ const l=linhas(p,c),auto=l.find(serve),man=l.find(r=>r.s===S.sec),r=man||auto;
  const m=Math.max(0,Math.min(l.length-4,r?l.indexOf(r)-1:l.length)),vis=todas?l:l.slice(m,m+4);
  tb.innerHTML=vis.map(x=>`<tr data-s="${x.s}" class="${x===r?'on':''} ${x.ok?'':'no'}"><th scope="row"><button type="button" aria-pressed="${x===r}">${f(x.s)}</button></th><td class="${x.okI&&x.ok2?'':'bad'}">${f(x.iz)} A</td><td class="${x.okQ===false?'bad':''}">${x.pc==null?'—':fx(x.pc)+' %'}</td><td>${x.lmax==null?'—':f(x.lmax,x.lmax<10?1:0)+' m'}</td><td>${f(x.imax)} A<small>${fpot(x.pot,cc)}</small></td></tr>`).join('');
  if(!r){
@@ -222,6 +222,7 @@ function calc(){
  if(c.id==='XV'&&p.sis==='tri')av.push('As quedas do XV na folha parecem ser monofásicas. Em trifásico, o resultado fica cerca de 15 % acima do real, do lado da segurança.');
  if(tr)av.push('A queda conta desde a fonte ou transformador. Confirma se o equipamento aceita a tensão que chega à carga.');
  if(cc)av.push('A proteção tem de ser própria para corrente contínua.');
+ if(!S.np&&p.n>1&&auto)av.push(`São precisos ${p.n} condutores por fase: com ${p.n-1}, nenhuma secção deste cabo cumpre.`);
  if(p.n>1)av.push('Os condutores em paralelo têm de ter o mesmo material, secção e comprimento, sem derivações (523.6).');
  if(!r.okP)av.push(`Em paralelo, até ${c.tipo==='alX'?70:50} mm² só é permitido no mesmo cabo ou com os condutores agrupados em feixe (523.6).`);
  if(r.s===1.5&&!tr&&(p.dU===5||p.dU===8))av.push('Em habitações, os circuitos de tomadas pedem pelo menos 2,5 mm² (801.5.8).');
@@ -247,20 +248,20 @@ function tudo(){
  save();
  $('#calc').hidden=$('#bar').hidden=S.tab!=='calc';$('#cabos').hidden=$('#voltar').hidden=S.tab!=='cabos';
  $('#todas').textContent=todas?'Ver menos secções':'Ver todas as secções';
- for(const[a,v]of[['sis',sisDe()],['n',S.n]])$$(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset[a]===v));
- if(S.tab==='calc'){$('#cabo').innerHTML=opts();$('#cabo').value=acha(S.cabo).id;{const c=acha(S.cabo);$('#modo').innerHTML=Object.entries(MODOS).filter(([k,m])=>k==='cat'||IZ[c.tipo][m.t]).map(([k,m])=>`<option value="${k}">${m.nome}</option>`).join('');$('#modo').value=modoDe(c);$('#solo').hidden=MODOS[modoDe(c)].t!=='D'}for(const i of['U','L','dU','qm','Ib','In','k2','oc','tp','rs']){const e=$('#'+i);if(e!==document.activeElement||e.tagName==='SELECT')e.value=S[i]}calc()}
+ for(const[a,v]of[['sis',S.sis],['n',S.np]])$$(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[a]===String(v)));
+ if(S.tab==='calc'){$('#cabo').innerHTML=opts();$('#cabo').value=acha(S.cabo).id;{const c=acha(S.cabo);$('#modo').innerHTML=Object.entries(MODOS).filter(([k,m])=>k==='cat'||IZ[c.tipo][m.t]).map(([k,m])=>`<option value="${k}">${m.nome}</option>`).join('');$('#modo').value=modoDe(c);$('#solo').hidden=MODOS[modoDe(c)].t!=='D'}for(const i of['L','dU','qm','Ib','In','k2','oc','tp','rs']){const e=$('#'+i);if(e!==document.activeElement||e.tagName==='SELECT')e.value=S[i]}calc()}
  else tabela();
 }
 const aviso=t=>{$('#toast').textContent=t;clearTimeout(aviso.t);aviso.t=setTimeout(()=>$('#toast').textContent='',2600)};
 const tema=()=>{const d=document.documentElement.dataset.theme==='dark',b=$('#tema');b.innerHTML=ico(d?'sun':'moon');b.ariaLabel=b.title=d?'Mudar para claro':'Mudar para escuro';$('meta[name=theme-color]').content=d?'#2b3440':'#ffffff'};
 /* ---- arranque e eventos ---- */
 $('#In').innerHTML=CAL.map(c=>`<option>${c}</option>`).join('');
-$('#sis').innerHTML=SIS.map(([t],i)=>`<button type="button" data-sis="${i}">${t}</button>`).join('');
-$('#ns').innerHTML=[1,2,3,4].map(v=>`<button type="button" data-n="${v}">${v}</button>`).join('');
+$('#sis').innerHTML=SIS.map(([t,k])=>`<button type="button" data-sis="${k}">${t}</button>`).join('');
+$('#ns').innerHTML=[0,1,2,3,4].map(v=>`<button type="button" data-n="${v}">${v||'Auto'}</button>`).join('');
 $('form').onsubmit=e=>e.preventDefault();
 /* o Ib escolhe a proteção; a proteção escolhida à mão não mexe no Ib, só avisa se for baixa */
 $('#Ib').oninput=e=>{S.Ib=e.target.value.trim();S.In=calibre();S.sec=null;tudo()};
-for(const i of['U','L','qm'])$('#'+i).oninput=e=>{S[i]=e.target.value.trim();tudo()};
+for(const i of['L','qm'])$('#'+i).oninput=e=>{S[i]=e.target.value.trim();tudo()};
 $('#In').onchange=e=>{S.In=+e.target.value;S.sec=null;tudo()};$('#k2').onchange=e=>{S.k2=e.target.value;tudo()};
 $('#oc').innerHTML=[0,1,2,3,4,5,6,7,8].map(v=>`<option value="${v}">${v||'Nenhum'}</option>`).join('');
 $('#tp').innerHTML='<option value="">Ar a 30 °C, solo a 20 °C</option>'+TC.map(v=>`<option value="${v}">${v} °C</option>`).join('');
@@ -275,9 +276,9 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button'),d=b?.dataset||{},tr=e.target.closest('#cmp tbody tr');
  if(tr){const foco=e.target.closest('th button');S.sec=+tr.dataset.s;tudo();if(foco)$(`#cmp tr[data-s="${S.sec}"] button`).focus({preventScroll:true})}
  else if(d.tab){S.tab=d.tab;tudo();scrollTo(0,0)}
- else if(d.sis){if(+d.sis!==sisDe()){S.sis=SIS[d.sis][1];S.U=String(SIS[d.sis][2]);S.sec=null;tudo()}}
+ else if(d.sis){if(d.sis!==S.sis){S.sis=d.sis;S.sec=null;tudo()}}
  else if(d.cal){S.In=+d.cal;S.sec=null;tudo();$('#In').focus()}
- else if(d.n){S.n=+d.n;S.sec=null;tudo()}
+ else if(d.n){S.np=+d.n;S.sec=null;tudo()}
  else if(b?.id==='aut'){S.sec=null;tudo()}
  else if(b?.id==='cop'){try{await navigator.clipboard.writeText(copia);aviso('Resultado copiado')}catch(x){aviso('Não foi possível copiar neste navegador')}}
 });
