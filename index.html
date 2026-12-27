@@ -45,8 +45,6 @@ small{display:block;font-size:13px;color:var(--muted);line-height:1.35;margin-to
 .ck svg{width:22px;height:22px;color:var(--ok)}.ck.no svg,.ck.no b{color:var(--danger)}.ck.wa svg{color:var(--muted)}.ck b{text-align:right;font-size:17px}.ck small{margin:0}
 .warn{background:var(--warn-soft);border-radius:8px;padding:10px 14px;font-size:15px}.warn:empty{display:none}.warn p{margin:0}.warn p+p{margin-top:8px}
 .acts{display:flex;gap:10px;flex-wrap:wrap}.nw{display:flex;justify-content:space-between;align-items:center}.nw label{margin:0}.nw button{border:0;background:none;min-height:44px;padding:0 4px;font-weight:600;text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:4px}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}summary::before{content:"▸"}[open]>summary::before{content:"▾"}summary::-webkit-details-marker{display:none}
-#mo:not(:empty){background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:3px 10px;font-size:14px}#mais .form{padding-top:8px}
 table{width:100%;border-collapse:collapse;font-size:16px}th,td{text-align:right;padding:7px 6px;border-top:1px solid var(--line)}
 thead th{font-size:13px;color:var(--muted);line-height:1.25;border:0;vertical-align:bottom}th:first-child{text-align:left}
 td small{margin:0;font-weight:400}#cmp tbody tr{cursor:pointer}#cmp tbody tr:hover{background:var(--accent-soft)}
@@ -80,14 +78,13 @@ tr.no{color:var(--muted)}td.bad{color:var(--danger);font-weight:600}
  <div><label for="In">Proteção In (A)</label><select id="In"></select></div>
  <div class="w erro" id="ibe" role="alert"></div>
  <div class="w"><label for="dU">Queda de tensão máxima</label><select id="dU"><option value="3">3 %: iluminação, rede pública</option><option value="5">5 %: outros usos, rede pública</option><option value="6">6 %: iluminação, PT próprio</option><option value="8">8 %: outros usos, PT próprio</option></select></div>
- <details class="w" id="mais"><summary>Mais opções<span id="mo"></span></summary><div class="form">
  <div class="w"><span class="lb" id="ln">Condutores por fase</span><div class="seg" id="ns" role="group" aria-labelledby="ln"></div><small>Contam para o agrupamento, que reduz o Iz.</small></div>
- <div class="w"><label for="k2">Tipo de proteção</label><select id="k2"><option value="d">Disjuntor</option><option value="f">Fusível gG</option></select></div>
- <div class="w"><label for="qm">Queda já gasta a montante (%)</label><input id="qm" inputmode="decimal"><small>O limite conta desde a origem da instalação até à carga. Em 12 e 24 V, desde a fonte ou transformador.</small></div>
+ <div><label for="k2">Tipo de proteção</label><select id="k2"><option value="d">Disjuntor</option><option value="f">Fusível gG</option></select></div>
+ <div><label for="qm">Queda a montante</label><input id="qm" inputmode="decimal" aria-describedby="qmd"></div>
+ <small class="w" id="qmd" style="margin-top:-8px">Em %. O limite conta desde a origem da instalação até à carga. Em 12 e 24 V, desde a fonte ou transformador.</small>
  <div class="w"><label for="oc">Outros circuitos juntos</label><select id="oc"></select><small>Cabos encostados ou no mesmo tubo ou calha, sem contar com este.</small></div>
  <div class="w" id="solo"><label for="rs">Terreno</label><select id="rs"><option value="0.7">Húmido (0,7 K·m/W)</option><option value="1">Normal (1 K·m/W)</option><option value="1.5">Seco (1,5 K·m/W)</option><option value="2">Muito seco (2 K·m/W)</option><option value="2.5">Muito seco, areia ou brita (2,5 K·m/W)</option></select></div>
  <div class="w"><label for="tp">Temperatura</label><select id="tp"></select></div>
- </div></details>
 </form>
 <div class="cols" style="grid-template-columns:minmax(0,1fr)">
  <section class="panel" id="res" aria-live="polite" aria-label="Resultado"></section>
@@ -249,7 +246,6 @@ function tabela(){
 function tudo(){
  save();
  $('#calc').hidden=$('#bar').hidden=S.tab!=='calc';$('#cabos').hidden=$('#voltar').hidden=S.tab!=='cabos';
- $('#mo').textContent=[S.n>1&&S.n+' por fase',S.k2==='f'&&'fusível gG',num(S.qm)!==0&&S.qm+' % a montante',S.oc&&'+'+S.oc+(S.oc>1?' circuitos':' circuito'),MODOS[modoDe(acha(S.cabo))].t==='D'&&S.rs!==1&&'terreno '+f(S.rs),S.tp&&S.tp+' °C'].filter(Boolean).join(', ');
  $('#todas').textContent=todas?'Ver menos secções':'Ver todas as secções';
  for(const[a,v]of[['sis',sisDe()],['n',S.n]])$$(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset[a]===v));
  if(S.tab==='calc'){$('#cabo').innerHTML=opts();$('#cabo').value=acha(S.cabo).id;{const c=acha(S.cabo);$('#modo').innerHTML=Object.entries(MODOS).filter(([k,m])=>k==='cat'||IZ[c.tipo][m.t]).map(([k,m])=>`<option value="${k}">${m.nome}</option>`).join('');$('#modo').value=modoDe(c);$('#solo').hidden=MODOS[modoDe(c)].t!=='D'}for(const i of['U','L','dU','qm','Ib','In','k2','oc','tp','rs']){const e=$('#'+i);if(e!==document.activeElement||e.tagName==='SELECT')e.value=S[i]}calc()}
@@ -267,7 +263,7 @@ $('#Ib').oninput=e=>{S.Ib=e.target.value.trim();S.In=calibre();S.sec=null;tudo()
 for(const i of['U','L','qm'])$('#'+i).oninput=e=>{S[i]=e.target.value.trim();tudo()};
 $('#In').onchange=e=>{S.In=+e.target.value;S.sec=null;tudo()};$('#k2').onchange=e=>{S.k2=e.target.value;tudo()};
 $('#oc').innerHTML=[0,1,2,3,4,5,6,7,8].map(v=>`<option value="${v}">${v||'Nenhum'}</option>`).join('');
-$('#tp').innerHTML='<option value="">Normal: 30 °C no ar, 20 °C no solo</option>'+TC.map(v=>`<option value="${v}">${v} °C</option>`).join('');
+$('#tp').innerHTML='<option value="">Ar a 30 °C, solo a 20 °C</option>'+TC.map(v=>`<option value="${v}">${v} °C</option>`).join('');
 $('#modo').onchange=e=>{S.modo=e.target.value;S.sec=null;tudo()};$('#oc').onchange=e=>{S.oc=+e.target.value;tudo()};$('#tp').onchange=e=>{S.tp=e.target.value;tudo()};
 $('#rs').onchange=e=>{S.rs=+e.target.value;tudo()};
 $('#dU').onchange=e=>{S.dU=e.target.value;tudo()};
